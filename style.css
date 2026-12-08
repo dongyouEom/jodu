@@ -145,3 +145,7 @@ footer{margin-top:20px;padding:28px 0 44px;font-size:13px;color:var(--mute);text
 @supports not ((-webkit-background-clip:text) or (background-clip:text)){
   .logo,.hero h1,h2,.row b{background:none;color:var(--gold-lt)}
 }
+.subregions .subrow{display:flex;flex-wrap:wrap;align-items:baseline;gap:4px 12px;padding:8px 0;border-top:1px solid var(--line-soft);font-size:13px}
+.subregions .subrow a{color:inherit;opacity:.8}
+.subregions .subrow a:hover{color:var(--gold-lt);opacity:1}
+.subregions .subrow a.p{min-width:72px;color:var(--gold);font-weight:700;opacity:1}

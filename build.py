@@ -5,7 +5,7 @@ dist/index.html          루트(허브): 브랜드 소개 + 전체 지역 목록
 dist/<slug>/index.html   지역별 페이지 (검색엔진이 지역마다 별도 URL로 색인)
 dist/style.css, assets/, sitemap.xml, robots.txt, (커스텀 도메인이면) CNAME
 """
-import hashlib, json, pathlib, re, shutil, subprocess
+import hashlib, json, math, pathlib, re, shutil, subprocess
 from urllib.parse import urlparse
 
 root = pathlib.Path(__file__).parent
@@ -224,6 +224,38 @@ def sub_links(r, prefix="../"):
                     for x in items)
     return f'    <div class="rgroup"><b>{label}</b><div class="regions">{links}</div></div>\n'
 
+# ---- 가까운 지역: geo 좌표로 가장 가까운 하위 지역을 링크 (부모·묶음이 달라도 실제로 가까우면 연결) ----
+# 상위 지역은 모든 페이지 하단 "다른 지역"에 이미 링크되므로 제외하고, 링크가 적은 하위 지역에 링크를 몰아준다.
+NEARBY_N, NEARBY_KM = 6, 30
+
+def km(a, b):
+    la1, lo1, la2, lo2 = map(math.radians, (*a, *b))
+    h = math.sin((la2 - la1) / 2) ** 2 + math.cos(la1) * math.cos(la2) * math.sin((lo2 - lo1) / 2) ** 2
+    return 6371 * 2 * math.asin(math.sqrt(h))
+
+def nearby_links(r, prefix="../"):
+    if not r.get("geo"):
+        return ""
+    fam = r.get("parent") or r["slug"]
+    already = {r["slug"], fam, *(x["slug"] for x in children.get(fam, []))}  # 위 "주요 지역/전체"와 중복 방지
+    cand = sorted((km(r["geo"], x["geo"]), x["name"], x["slug"]) for x in regions
+                  if x.get("parent") and x.get("geo") and x["slug"] not in already)
+    near = [(n, s) for d, n, s in cand if d <= NEARBY_KM][:NEARBY_N]
+    if not near:
+        return ""
+    links = "".join(f'<a href="{prefix}{s}/">{n}</a>' for n, s in near)
+    return f'    <div class="rgroup"><b>{esc(keyword_of(r))} 근처 지역</b><div class="regions">{links}</div></div>\n'
+
+def home_sub_links():
+    """홈 지역 목록 아래: 상위 지역별 하위 지역 링크 (하위 지역도 홈에서 1클릭으로)."""
+    rows = []
+    for r in regions:
+        kids = children.get(r["slug"])
+        if not r.get("parent") and kids:
+            links = "".join(f'<a href="{x["slug"]}/">{x["name"]}</a>' for x in kids)
+            rows.append(f'<div class="subrow"><a class="p" href="{r["slug"]}/">{r["name"]}</a>{links}</div>')
+    return f'<div class="rgroup subregions"><b>세부 지역</b>{"".join(rows)}</div>' if rows else ""
+
 # 검색어용 지역명. 사람들은 "강남구 출장마사지"가 아니라 "강남 출장마사지"로 검색하므로
 # "○○구" 형태(공백 없는 3글자 이상, "소래포구" 같은 지명 제외)는 "구"를 떼서 제목·H1·본문에 쓴다.
 # regions.json 의 "keyword" 가 있으면 그 값을 그대로 쓴다. 상단 지역 목록에는 원래 name 을 쓴다.
@@ -356,7 +388,7 @@ for r in regions:
          "CARD2_P2": pick(r["slug"], "card2_p2", CARD2_P2).format(**fmt),
          "REGION_LINKS": region_links("../", r),
          "REGION_LINKS_TOP": region_links("../", by_slug.get(r.get("parent"), r), collapse_to=group_of(r)),
-         "SUB_LINKS": sub_links(r),
+         "SUB_LINKS": sub_links(r) + nearby_links(r),
          "MEDIA": media_html("../"), "MAP": map_html(r), "GUIDE": guide_html(r),
          "JSONLD": jsonld(url, [r["city"], *r["areas"]], r.get("geo"))}
     v["FAQ_JSONLD"] = faq_jsonld(v)
@@ -370,7 +402,7 @@ def section_of(sid):
     return m.group(0).replace("{{ROOT}}", "").replace("{{PHONE}}", cfg["phone"]) if m else ""
 
 v = {**common, "ROOT": "", "URL": f"{domain}/", "COVERAGE": COVERAGE,
-     "REGION_LINKS": region_links(""), "MEDIA": media_html(""),
+     "REGION_LINKS": region_links("") + home_sub_links(), "MEDIA": media_html(""),
      "COURSES": section_of("courses"), "EVENTS": section_of("events"), "NOTICE": section_of("notice"),
      "CHECKLIST": section_of("checklist"), "PAYMENT": section_of("payment"), "SCAM": section_of("scam"),
      "SLUGS_JSON": j([r["slug"] for r in regions]),
