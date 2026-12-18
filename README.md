@@ -46,3 +46,13 @@ python3 -m http.server -d dist 8000   # 로컬 확인 → http://localhost:8000/
   예전 `#Slug` 해시 주소로 들어오면 루트에서 해당 지역 페이지로 이동.
 - `dist/` — 배포 결과물(index.html, <slug>/index.html, style.css, assets/, sitemap.xml, robots.txt, CNAME). 직접 고치지 말고 소스를 고쳐 재빌드.
   GitHub Actions 배포에서는 CNAME 파일만으로 커스텀 도메인이 설정되지 않으니 저장소 Settings → Pages → Custom domain에 직접 입력해야 한다.
+
+## 블로그 (예약 발행)
+
+- 글은 `posts/2026-12-19-영문-슬러그.md` 파일 하나가 한 편. 주소는 `/blog/영문-슬러그/`.
+- 파일 맨 위에 `title:`, `description:`, `region:`(관련 지역 slug, 선택), `photo:`(사진 생성용 설명, 선택), `image:`(대표 사진 파일명, 선택)을 쓰고 `---` 줄 아래에 본문.
+- 본문 문법: `## 소제목`, 빈 줄로 문단 구분, `- 목록`, `1. 목록`, `| 표 |`, `**굵게**`, 링크, `[사진: 파일명|설명]`(파일은 `posts/img/`).
+- 파일 이름 날짜가 오늘(한국 시간) 이하인 글만 공개된다. 미래 날짜로 넣어 두면 매일 00:05 자동 빌드가 그날 공개한다.
+- 미리보기: `BUILD_DATE=2026-12-31 python3 build.py` 로 그 날짜까지의 글을 출력해 본다.
+- 공개된 글은 홈 "최근 글", 관련 지역 페이지(상위·하위 지역 포함) "관련 글", sitemap.xml 에 자동으로 들어간다.
+- 대표 사진: `python tools/gen_images.py <GEMINI_API_KEY가 든 .env 경로> --model=gemini-3.1-flash-image` 가 `photo:` 가 있고 사진이 없는 글만 `posts/img/<슬러그>.jpg|png` 로 만든다(유료 등급 키 필요). 만든 뒤 글에 `image:`와 `[사진: ...]` 줄을 넣는다.

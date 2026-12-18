@@ -5,13 +5,14 @@ dist/index.html          루트(허브): 브랜드 소개 + 전체 지역 목록
 dist/<slug>/index.html   지역별 페이지 (검색엔진이 지역마다 별도 URL로 색인)
 dist/style.css, assets/, sitemap.xml, robots.txt, (커스텀 도메인이면) CNAME
 """
-import hashlib, json, math, pathlib, re, shutil, subprocess
+import datetime, hashlib, json, math, os, pathlib, re, shutil, subprocess
 from urllib.parse import urlparse
 
 root = pathlib.Path(__file__).parent
 cfg = json.loads((root / "regions.json").read_text(encoding="utf-8"))
 tpl_region = (root / "template.html").read_text(encoding="utf-8")
 tpl_index = (root / "template-index.html").read_text(encoding="utf-8")
+tpl_post = (root / "template-post.html").read_text(encoding="utf-8")
 dist = root / "dist"
 
 # ---- regions.json 검증: 비개발자 편집 실수를 빌드 단계에서 잡는다 -------------------------
@@ -367,6 +368,106 @@ def pick(slug, slot, variants):
     h = int(hashlib.md5(f"{slug}:{slot}".encode()).hexdigest(), 16)
     return variants[h % len(variants)]
 
+# ---- 블로그: posts/YYYY-MM-DD-slug.md -> /blog/slug/ ----------------------------------------
+# 파일 이름의 날짜가 오늘(한국 시간) 이전이거나 오늘인 글만 출력한다. 미래 날짜 글은 미리 넣어 두면
+# 매일 자정 자동 빌드(.github/workflows/deploy.yml 의 schedule)가 그날 공개한다 = 예약 발행.
+KST = datetime.timezone(datetime.timedelta(hours=9))
+# 미리보기: BUILD_DATE=2026-12-31 python3 build.py 로 그 날짜까지의 예약 글을 미리 출력해 볼 수 있다
+TODAY = (datetime.date.fromisoformat(os.environ["BUILD_DATE"]) if os.environ.get("BUILD_DATE")
+         else datetime.datetime.now(KST).date())
+posts_dir = root / "posts"
+
+def die_post(f, msg):
+    raise SystemExit(f"\n[posts 오류] {f.name}: {msg}\n")
+
+def inline(t):
+    t = esc(t)
+    t = re.sub(r"\*\*(.+?)\*\*", r"<b>\1</b>", t)
+    t = re.sub(r"\[([^\]]+)\]\(([^)\s]+)\)", r'<a href="\2">\1</a>', t)
+    return re.sub(r'(?<![="])(https?://[^\s<]+)', r'<a href="\1">\1</a>', t)
+
+def md(text):
+    """글에 쓰는 만큼만 지원하는 작은 마크다운: ## 제목, 문단, - 목록, 1. 목록, | 표 |, **굵게**, 링크, [사진: 파일명]."""
+    out = []
+    for block in re.split(r"\n\s*\n", text.strip()):
+        lines = [l.rstrip() for l in block.splitlines() if l.strip()]
+        while lines and re.match(r"#{2,3} ", lines[0]):
+            h = lines.pop(0); n = len(h.split(" ", 1)[0])
+            out.append(f"<h{n}>{inline(h[n + 1:])}</h{n}>")
+        if not lines:
+            continue
+        if all(l.startswith("- ") for l in lines):
+            out.append("<ul>" + "".join(f"<li>{inline(l[2:])}</li>" for l in lines) + "</ul>")
+        elif all(re.match(r"\d+\. ", l) for l in lines):
+            out.append("<ol>" + "".join(f"<li>{inline(l.split(' ', 1)[1])}</li>" for l in lines) + "</ol>")
+        elif all(l.startswith("|") for l in lines):
+            rows = [[c.strip() for c in l.strip("|").split("|")] for l in lines if not re.fullmatch(r"[|\-: ]+", l)]
+            head, *body = rows
+            out.append('<div class="tbl"><table><thead><tr>' + "".join(f"<th>{inline(c)}</th>" for c in head)
+                       + "</tr></thead><tbody>" + "".join("<tr>" + "".join(f"<td>{inline(c)}</td>" for c in r)
+                       + "</tr>" for r in body) + "</tbody></table></div>")
+        elif len(lines) == 1 and (m := re.fullmatch(r"\[사진: ([^\]|]+)(?:\|([^\]]*))?\]", lines[0])):
+            src, alt = m.group(1).strip(), (m.group(2) or "").strip()
+            if not (posts_dir / "img" / src).is_file():
+                raise SystemExit(f"\n[posts 오류] 사진 파일이 없습니다: posts/img/{src}\n")
+            img = f'<img src="../img/{esc(src)}" alt="{esc(alt)}" loading="lazy">'
+            webp = pathlib.Path(src).with_suffix(".webp").name
+            if webp in POST_WEBP:
+                img = f'<picture><source srcset="../img/{esc(webp)}" type="image/webp">{img}</picture>'
+            out.append(f"<figure>{img}</figure>")
+        else:
+            out.append("<p>" + "<br>".join(inline(l) for l in lines) + "</p>")
+    return "\n".join(out)
+
+def load_posts():
+    if not posts_dir.is_dir():
+        return []
+    posts = []
+    for f in sorted(posts_dir.glob("*.md")):
+        m = re.fullmatch(r"(\d{4}-\d{2}-\d{2})-([a-z0-9-]+)\.md", f.name)
+        if not m: die_post(f, "파일 이름은 2026-12-19-영문-슬러그.md 형식이어야 합니다.")
+        try: date = datetime.date.fromisoformat(m.group(1))
+        except ValueError: die_post(f, "파일 이름의 날짜가 올바르지 않습니다.")
+        raw = f.read_text(encoding="utf-8")
+        if "\n---\n" not in raw: die_post(f, "머리말과 본문 사이에 --- 줄이 필요합니다.")
+        head, body = raw.split("\n---\n", 1)
+        meta = dict(l.split(":", 1) for l in head.splitlines() if ":" in l)
+        meta = {k.strip(): v.strip() for k, v in meta.items()}
+        for k in ("title", "description"):
+            if not meta.get(k): die_post(f, f'"{k}:" 줄이 없습니다.')
+        if meta.get("region") and meta["region"] not in by_slug:
+            die_post(f, f'region "{meta["region"]}"에 해당하는 지역 slug가 없습니다.')
+        posts.append({"date": date, "slug": m.group(2), "title": meta["title"], "desc": meta["description"],
+                      "region": meta.get("region"), "image": meta.get("image"), "body": body})
+    slugs = [p["slug"] for p in posts]
+    if len(slugs) != len(set(slugs)): die_post(posts_dir, "같은 슬러그의 글이 두 개 있습니다.")
+    live = [p for p in posts if p["date"] <= TODAY]
+    print(f"blog: {len(live)}편 공개, {len(posts) - len(live)}편 예약")
+    return sorted(live, key=lambda p: (p["date"], p["slug"]), reverse=True)
+
+POST_WEBP = set()  # 블로그 사진 중 webp 로 변환된 파일 (아래 블로그 페이지 단계에서 채움)
+POSTS = load_posts()
+
+def post_list_html(posts, prefix):
+    return '<ul class="post-list">' + "".join(
+        f'<li><a href="{prefix}{p["slug"]}/"><b>{esc(p["title"])}</b>'
+        f'<span>{p["date"].isoformat()} · {esc(p["desc"])}</span></a></li>' for p in posts) + "</ul>"
+
+def related_posts_html(r):
+    """지역 페이지 하단: 이 지역·상위 지역·하위 지역을 다룬 글 링크."""
+    keys = {r["slug"], r.get("parent"), *(x["slug"] for x in children.get(r["slug"], []))}
+    ps = [p for p in POSTS if p["region"] in keys][:4]
+    if not ps:
+        return ""
+    return ('  <section>\n    <h2>관련 글<span class="en">BLOG</span></h2>\n    '
+            + post_list_html(ps, "../blog/") + "\n  </section>\n")
+
+def home_posts_html():
+    if not POSTS:
+        return ""
+    return ('  <section>\n    <h2>최근 글<span class="en">BLOG</span></h2>\n    ' + post_list_html(POSTS[:3], "blog/")
+            + '\n    <p class="more"><a href="blog/">글 전체 보기 →</a></p>\n  </section>\n')
+
 # ---- 지역 페이지 -----------------------------------------------------------------------
 urls = [f"{domain}/"]
 for r in regions:
@@ -389,7 +490,7 @@ for r in regions:
          "REGION_LINKS": region_links("../", r),
          "REGION_LINKS_TOP": region_links("../", by_slug.get(r.get("parent"), r), collapse_to=group_of(r)),
          "SUB_LINKS": sub_links(r) + nearby_links(r),
-         "MEDIA": media_html("../"), "MAP": map_html(r), "GUIDE": guide_html(r),
+         "MEDIA": media_html("../"), "MAP": map_html(r), "GUIDE": guide_html(r), "POSTS": related_posts_html(r),
          "JSONLD": jsonld(url, [r["city"], *r["areas"]], r.get("geo"))}
     v["FAQ_JSONLD"] = faq_jsonld(v)
     d = dist / r["slug"]; d.mkdir()
@@ -402,12 +503,57 @@ def section_of(sid):
     return m.group(0).replace("{{ROOT}}", "").replace("{{PHONE}}", cfg["phone"]) if m else ""
 
 v = {**common, "ROOT": "", "URL": f"{domain}/", "COVERAGE": COVERAGE,
-     "REGION_LINKS": region_links("") + home_sub_links(), "MEDIA": media_html(""),
+     "REGION_LINKS": region_links("") + home_sub_links(), "MEDIA": media_html(""), "POSTS": home_posts_html(),
      "COURSES": section_of("courses"), "EVENTS": section_of("events"), "NOTICE": section_of("notice"),
      "CHECKLIST": section_of("checklist"), "PAYMENT": section_of("payment"), "SCAM": section_of("scam"),
      "SLUGS_JSON": j([r["slug"] for r in regions]),
      "JSONLD": jsonld(f"{domain}/", [r["city"] for r in regions])}
 (dist / "index.html").write_text(render(tpl_index, v), encoding="utf-8")
+
+# ---- 블로그 페이지 ---------------------------------------------------------------------
+post_urls = []
+if POSTS:
+    (dist / "blog").mkdir()
+    if (posts_dir / "img").is_dir():  # 글 사진: posts/img/ -> dist/blog/img/ (+ ffmpeg 있으면 webp)
+        shutil.copytree(posts_dir / "img", dist / "blog" / "img")
+        for f in (dist / "blog" / "img").iterdir():
+            if f.suffix.lower() in {".png", ".jpg", ".jpeg"} and FFMPEG and run(
+                    FFMPEG, "-y", "-loglevel", "error", "-i", str(f), "-c:v", "libwebp", "-quality", "80",
+                    str(f.with_suffix(".webp"))):
+                POST_WEBP.add(f.with_suffix(".webp").name)
+    blog_url = f"{domain}/blog/"
+    for p in POSTS:
+        url = f"{blog_url}{p['slug']}/"
+        r = by_slug.get(p["region"])
+        region_link = (f'<p class="post-region"><a href="../../{r["slug"]}/">{esc(keyword_of(r))} 출장마사지 지역 안내 보기 →</a></p>'
+                       if r else "")
+        others = [x for x in POSTS if x is not p][:4]
+        content = (f'  <nav class="crumb"><a href="../../">홈</a> › <a href="../">블로그</a></nav>\n'
+                   f'  <article class="post">\n    <h1>{esc(p["title"])}</h1>\n'
+                   f'    <p class="meta"><time datetime="{p["date"].isoformat()}">{p["date"].isoformat()}</time></p>\n'
+                   f'    <div class="post-body">\n{md(p["body"])}\n    </div>\n    {region_link}\n  </article>\n'
+                   + (f'  <section>\n    <h2>다른 글<span class="en">MORE</span></h2>\n    {post_list_html(others, "../")}\n  </section>\n'
+                      if others else ""))
+        img = p.get("image")
+        og = f'<meta property="og:image" content="{blog_url}img/{esc(img)}">' if img else OG_IMAGE
+        ld = {"@context": "https://schema.org", "@type": "BlogPosting", "headline": p["title"],
+              "description": p["desc"], "datePublished": p["date"].isoformat(), "url": url,
+              "mainEntityOfPage": url, "author": {"@type": "Organization", "name": cfg["brand"], "url": f"{domain}/"},
+              "publisher": {"@type": "Organization", "name": cfg["brand"]}}
+        if img: ld["image"] = f"{blog_url}img/{img}"
+        v = {**common, "ROOT": "../../", "URL": url, "TITLE": esc(p["title"]), "DESC": esc(p["desc"]),
+             "OG_TYPE": "article", "OG_IMAGE": og, "CONTENT": content, "JSONLD": j(ld).replace("</", "<\\/")}
+        d = dist / "blog" / p["slug"]; d.mkdir()
+        (d / "index.html").write_text(render(tpl_post, v), encoding="utf-8")
+        post_urls.append((url, p["date"].isoformat()))
+    content = ('  <div class="hero"><h1>블로그</h1><p class="lead">지역별 이용 안내와 예약 팁</p></div>\n'
+               f'  <section>\n    {post_list_html(POSTS, "")}\n  </section>\n')
+    v = {**common, "ROOT": "../", "URL": blog_url, "TITLE": "블로그 · 지역별 출장마사지 이용 안내",
+         "DESC": "서울·경기·인천 지역별 출장마사지 이용 안내, 코스 고르는 법, 예약 팁과 선입금 사기 주의 정보.",
+         "OG_TYPE": "website", "OG_IMAGE": OG_IMAGE, "CONTENT": content,
+         "JSONLD": j({"@context": "https://schema.org", "@type": "Blog", "name": f'{cfg["brand"]} 블로그', "url": blog_url})}
+    (dist / "blog" / "index.html").write_text(render(tpl_post, v), encoding="utf-8")
+    post_urls.insert(0, (blog_url, POSTS[0]["date"].isoformat()))
 
 # ---- 공통 파일 -------------------------------------------------------------------------
 shutil.copy2(root / "style.css", dist / "style.css")
@@ -421,14 +567,16 @@ if (root / "illust").is_dir():
 # lastmod: 페이지 내용에 영향을 주는 소스의 마지막 커밋 날짜 (검색엔진 재수집 신호). git이 없으면 생략
 try:
     lastmod = subprocess.run(["git", "log", "-1", "--format=%cs", "--", "template.html", "template-index.html",
-                              "regions.json", "style.css", "assets", "icons", "illust"],
+                              "regions.json", "style.css", "assets", "icons", "illust", "posts"],
                              cwd=root, capture_output=True, text=True, check=True).stdout.strip()
 except (OSError, subprocess.CalledProcessError):
     lastmod = ""
 lm = f"<lastmod>{lastmod}</lastmod>" if lastmod else ""
 (dist / "sitemap.xml").write_text(
     '<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n'
-    + "".join(f"  <url><loc>{u}</loc>{lm}</url>\n" for u in urls) + "</urlset>\n", encoding="utf-8")
+    + "".join(f"  <url><loc>{u}</loc>{lm}</url>\n" for u in urls)
+    + "".join(f"  <url><loc>{u}</loc><lastmod>{d}</lastmod></url>\n" for u, d in post_urls)
+    + "</urlset>\n", encoding="utf-8")
 (dist / "robots.txt").write_text(f"User-agent: *\nAllow: /\nSitemap: {domain}/sitemap.xml\n")
 (dist / ".nojekyll").write_text("")
 

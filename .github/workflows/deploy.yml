@@ -1,8 +1,11 @@
-# main 브랜치에 커밋될 때마다 build.py 실행 -> dist/ 를 GitHub Pages 로 배포
+# main 브랜치에 커밋될 때마다, 그리고 매일 자정(예약 글 공개) build.py 실행 -> dist/ 를 GitHub Pages 로 배포
 name: deploy
 on:
   push:
     branches: [main]
+  # 예약 발행: 매일 한국 시간 00:05 에 다시 빌드해 그날 날짜의 posts/ 글을 공개 (GitHub 사정으로 수십 분 늦을 수 있음)
+  schedule:
+    - cron: '5 15 * * *'
   workflow_dispatch:
 permissions:
   contents: read

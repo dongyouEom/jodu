@@ -1,0 +1,50 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>{{TITLE}} — {{BRAND}}</title>
+<meta name="description" content="{{DESC}}">
+<meta name="theme-color" content="#0a0706">
+<link rel="icon" href="{{ROOT}}favicon.ico" sizes="48x48">
+<link rel="icon" href="{{ROOT}}favicon.svg" type="image/svg+xml">
+<link rel="icon" href="{{ROOT}}icon-192.png" type="image/png" sizes="192x192">
+<link rel="apple-touch-icon" href="{{ROOT}}apple-touch-icon.png">
+<link rel="canonical" href="{{URL}}">
+<meta property="og:type" content="{{OG_TYPE}}">
+<meta property="og:title" content="{{TITLE}}">
+<meta property="og:description" content="{{DESC}}">
+<meta property="og:url" content="{{URL}}">
+{{OG_IMAGE}}
+<link rel="preconnect" href="https://cdn.jsdelivr.net">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/static/pretendard.min.css" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Noto+Serif+KR:wght@700;900&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="{{ROOT}}style.css?v={{CSS_V}}">
+{{VERIFY_META}}<script type="application/ld+json">{{JSONLD}}</script>
+</head>
+<body>
+<header><div class="wrap"><a class="logo" href="{{ROOT}}">{{BRAND}}</a><span class="hours">{{HOURS}}</span></div></header>
+
+<main class="wrap">
+{{CONTENT}}
+  <section>
+    <div class="card post-cta">
+      <p>{{BRAND}}는 {{HOURS}} 예약을 받습니다. 선입금 없이 관리 후 현장에서 결제합니다.</p>
+      <div class="cta">
+        <a class="btn call" href="tel:{{PHONE}}">전화 예약</a>
+        <a class="btn tg" href="{{TELEGRAM}}" target="_blank" rel="noopener">텔레그램 상담</a>
+      </div>
+    </div>
+  </section>
+</main>
+
+<footer class="wrap">{{BRAND}} · 문의 {{PHONE}} · {{HOURS}}</footer>
+
+<div class="bar"><div class="cta">
+  <a class="btn call" href="tel:{{PHONE}}">전화 예약</a>
+  <a class="btn tg" href="{{TELEGRAM}}" target="_blank" rel="noopener">텔레그램 상담</a>
+</div></div>
+</body>
+</html>

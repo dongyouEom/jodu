@@ -149,3 +149,32 @@ footer{margin-top:20px;padding:28px 0 44px;font-size:13px;color:var(--mute);text
 .subregions .subrow a{color:inherit;opacity:.8}
 .subregions .subrow a:hover{color:var(--gold-lt);opacity:1}
 .subregions .subrow a.p{min-width:72px;color:var(--gold);font-weight:700;opacity:1}
+
+/* 블로그 */
+.post-list{list-style:none;padding:0;display:grid;gap:10px}
+.post-list a{display:block;padding:14px 16px;border:1px solid var(--line-soft);border-radius:12px;background:rgba(28,20,13,.6)}
+.post-list a:hover{border-color:var(--gold-dk)}
+.post-list b{display:block;color:var(--gold-lt);font-size:15.5px;line-height:1.5}
+.post-list span{display:block;margin-top:4px;font-size:13px;color:var(--mute);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+p.more{text-align:right;margin-top:12px;font-size:14px;color:var(--gold)}
+.crumb{padding-top:22px;font-size:13px;color:var(--mute)}
+.crumb a:hover{color:var(--gold-lt)}
+.post{padding:18px 0 10px}
+.post h1{font-family:var(--disp);font-weight:900;font-size:27px;line-height:1.4;letter-spacing:-.01em;color:var(--gold-lt)}
+.post .meta{margin-top:8px;font-size:13px;color:var(--mute)}
+.post-body{margin-top:26px;font-size:16px;line-height:1.85}
+.post-body h2{text-align:left;font-size:21px;margin:38px 0 14px}
+.post-body h3{font-size:17px;color:var(--gold-lt);margin:26px 0 10px}
+.post-body p{margin:0 0 16px}
+.post-body b{color:var(--gold-lt)}
+.post-body a{color:var(--gold);text-decoration:underline;text-underline-offset:3px;word-break:break-all}
+.post-body ul,.post-body ol{margin:0 0 18px;padding-left:22px}
+.post-body li+li{margin-top:6px}
+.post-body figure{margin:22px 0}
+.post-body img{display:block;width:100%;height:auto;border-radius:14px;border:1px solid var(--line-soft)}
+.post-body .tbl{overflow-x:auto;margin:0 0 18px}
+.post-body table{width:100%;border-collapse:collapse;font-size:14.5px}
+.post-body th,.post-body td{border:1px solid var(--line);padding:9px 12px;text-align:left}
+.post-body th{background:rgba(217,181,88,.08);color:var(--gold-lt)}
+.post-region{margin-top:26px;font-weight:700;color:var(--gold)}
+.post-cta p{color:var(--mute);font-size:15px;text-align:center;margin-bottom:14px}
