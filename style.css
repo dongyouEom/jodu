@@ -155,7 +155,9 @@ footer{margin-top:20px;padding:28px 0 44px;font-size:13px;color:var(--mute);text
 .post-list a{display:block;padding:14px 16px;border:1px solid var(--line-soft);border-radius:12px;background:rgba(28,20,13,.6)}
 .post-list a:hover{border-color:var(--gold-dk)}
 .post-list b{display:block;color:var(--gold-lt);font-size:15.5px;line-height:1.5}
-.post-list span{display:block;margin-top:4px;font-size:13px;color:var(--mute);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.post-list{min-width:0}
+.post-list li{min-width:0}
+.post-list span{margin-top:4px;font-size:13px;color:var(--mute);overflow:hidden;overflow-wrap:anywhere;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical}
 p.more{text-align:right;margin-top:12px;font-size:14px;color:var(--gold)}
 .crumb{padding-top:22px;font-size:13px;color:var(--mute)}
 .crumb a:hover{color:var(--gold-lt)}
