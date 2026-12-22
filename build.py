@@ -229,13 +229,18 @@ def sub_links(r, prefix="../"):
 # 상위 지역은 모든 페이지 하단 "다른 지역"에 이미 링크되므로 제외하고, 링크가 적은 하위 지역에 링크를 몰아준다.
 NEARBY_N, NEARBY_KM = 6, 30
 
+# 주요 지역 우선: 2026-12 서치콘솔에서 하위 지역 98곳이 전부 "발견됨 - 색인 안 됨"이라, 구글이 상위 지역부터
+# 읽도록 하위 지역을 사이트맵·홈 "세부 지역"·상위 지역의 "근처 지역"에서 뺀다. 페이지는 그대로 있고
+# 상위 지역의 "주요 지역" 링크로 연결된다. 색인이 늘면 False 로 되돌린다.
+FOCUS_TOP = True
+
 def km(a, b):
     la1, lo1, la2, lo2 = map(math.radians, (*a, *b))
     h = math.sin((la2 - la1) / 2) ** 2 + math.cos(la1) * math.cos(la2) * math.sin((lo2 - lo1) / 2) ** 2
     return 6371 * 2 * math.asin(math.sqrt(h))
 
 def nearby_links(r, prefix="../"):
-    if not r.get("geo"):
+    if not r.get("geo") or (FOCUS_TOP and not r.get("parent")):
         return ""
     fam = r.get("parent") or r["slug"]
     already = {r["slug"], fam, *(x["slug"] for x in children.get(fam, []))}  # 위 "주요 지역/전체"와 중복 방지
@@ -249,6 +254,8 @@ def nearby_links(r, prefix="../"):
 
 def home_sub_links():
     """홈 지역 목록 아래: 상위 지역별 하위 지역 링크 (하위 지역도 홈에서 1클릭으로)."""
+    if FOCUS_TOP:
+        return ""
     rows = []
     for r in regions:
         kids = children.get(r["slug"])
@@ -572,9 +579,10 @@ try:
 except (OSError, subprocess.CalledProcessError):
     lastmod = ""
 lm = f"<lastmod>{lastmod}</lastmod>" if lastmod else ""
+sub_urls = {f'{domain}/{r["slug"]}/' for r in regions if r.get("parent")} if FOCUS_TOP else set()
 (dist / "sitemap.xml").write_text(
     '<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n'
-    + "".join(f"  <url><loc>{u}</loc>{lm}</url>\n" for u in urls)
+    + "".join(f"  <url><loc>{u}</loc>{lm}</url>\n" for u in urls if u not in sub_urls)
     + "".join(f"  <url><loc>{u}</loc><lastmod>{d}</lastmod></url>\n" for u, d in post_urls)
     + "</urlset>\n", encoding="utf-8")
 (dist / "robots.txt").write_text(f"User-agent: *\nAllow: /\nSitemap: {domain}/sitemap.xml\n")
