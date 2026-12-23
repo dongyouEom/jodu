@@ -2,6 +2,8 @@
 
 지역별 랜딩 페이지 정적 생성기. 의존성 없음 (python3만).
 
+**처음 맡았다면(AI 포함) [AGENTS.md](AGENTS.md) 인수인계 문서를 먼저 읽는다.**
+
 ## 비개발자용: 브라우저에서 수정하면 자동 배포
 
 1. 지역·문구·텔레그램 링크 수정 → GitHub에서 `regions.json` 열고 연필(Edit) → 수정 → **Commit changes**
