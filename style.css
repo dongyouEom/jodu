@@ -85,6 +85,7 @@ h2 .en{display:block;font-family:Pretendard,sans-serif;font-weight:600;font-size
 
 .guide .card p{font-size:15px;line-height:1.8;color:var(--mute)}
 .guide .card p+p{margin-top:12px}
+.guide .card h3{margin:20px 0 6px;font-size:16px}
 .card img.illu{display:block;width:100%;max-width:520px;height:auto;margin:0 auto 14px}
 .card p.big{font-size:18px;font-weight:700;color:var(--gold-lt);text-align:center;margin-bottom:12px}
 .card p.big b{color:var(--gold-lt)}
@@ -180,3 +181,4 @@ p.more{text-align:right;margin-top:12px;font-size:14px;color:var(--gold)}
 .post-body th{background:rgba(217,181,88,.08);color:var(--gold-lt)}
 .post-region{margin-top:26px;font-weight:700;color:var(--gold)}
 .post-cta p{color:var(--mute);font-size:15px;text-align:center;margin-bottom:14px}
+.more-links a{color:inherit;text-decoration:underline;text-underline-offset:3px}

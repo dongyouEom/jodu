@@ -275,6 +275,29 @@ def keyword_of(r):
         return n[:-1]
     return n
 
+def local_of(r):
+    """"local": 지역 고유 내용 {"sections": [[소제목, 본문]], "faq": [[질문, 답변]]}.
+    있으면 그 지역 페이지는 공통 설명(<!--full-->)을 빼고 짧은 안내(<!--slim-->)만 넣는다."""
+    loc = r.get("local") or {}
+    if loc and not all(isinstance(loc.get(k), list) and loc[k] and all(
+            isinstance(x, list) and len(x) == 2 and all(isinstance(s, str) and s.strip() for s in x) for x in loc[k])
+            for k in ("sections", "faq")):
+        die(f'{r["name"]}의 "local"은 {{"sections": [[소제목, 본문]], "faq": [[질문, 답변]]}} 형태여야 합니다.')
+    return loc
+
+def region_tpl(r):
+    drop, keep = ("full", "slim") if local_of(r) else ("slim", "full")
+    t = re.sub(rf"<!--{drop}-->.*?<!--/{drop}-->\n?", "", tpl_region, flags=re.S)
+    return re.sub(rf"<!--/?{keep}-->\n?", "", t)
+
+def local_faq_html(r):
+    qs = local_of(r).get("faq")
+    if not qs:
+        return ""
+    items = "".join(f"<details><summary>{esc(q)}</summary><p>{esc(a)}</p></details>" for q, a in qs)
+    return (f'  <section>\n    <h2>{esc(keyword_of(r))} 자주 묻는 질문<span class="en">FAQ</span></h2>\n'
+            f'    <div class="card">{items}</div>\n  </section>\n')
+
 def guide_html(r):
     """지역 고유 안내 문단("guide"). 템플릿 문구가 아닌 그 지역만의 내용이라 페이지마다 다른 본문이 된다."""
     g = r.get("guide")
@@ -283,6 +306,7 @@ def guide_html(r):
     if not isinstance(g, list) or not all(isinstance(x, str) and x.strip() for x in g):
         die(f'{r["name"]}의 "guide"는 문단 문자열의 목록이어야 합니다.')
     paras = "".join(f"<p>{esc(x)}</p>" for x in g)
+    paras += "".join(f"<h3>{esc(h)}</h3><p>{esc(p)}</p>" for h, p in local_of(r).get("sections", []))
     return (f'  <section class="guide">\n    <h2>{esc(keyword_of(r))} 이용 안내<span class="en">LOCAL GUIDE</span></h2>\n'
             f'    <div class="card">{paras}</div>\n  </section>\n')
 
@@ -297,14 +321,14 @@ def map_html(r):
 
 FAQ_SRC = re.findall(r"<details><summary>(.*?)</summary><p>(.*?)</p></details>", tpl_region, re.S)
 
-def faq_jsonld(v):
+def faq_jsonld(v, src):
     """FAQ 섹션(template.html)의 질문·답변을 지역값으로 치환해 FAQPage JSON-LD 로. 원본은 템플릿 한 곳."""
     def sub(t):
         for k, val in v.items(): t = t.replace("{{" + k + "}}", val)
         return re.sub(r"<[^>]+>", "", t).strip()
-    if not FAQ_SRC: return ""
+    if not src: return ""
     d = {"@context": "https://schema.org", "@type": "FAQPage", "mainEntity": [
-        {"@type": "Question", "name": sub(q), "acceptedAnswer": {"@type": "Answer", "text": sub(a)}} for q, a in FAQ_SRC]}
+        {"@type": "Question", "name": sub(q), "acceptedAnswer": {"@type": "Answer", "text": sub(a)}} for q, a in src]}
     return '<script type="application/ld+json">' + j(d).replace("</", "<\\/") + "</script>"
 
 def render(tpl, v):
@@ -499,9 +523,10 @@ for r in regions:
          "SUB_LINKS": sub_links(r) + nearby_links(r),
          "MEDIA": media_html("../"), "MAP": map_html(r), "GUIDE": guide_html(r), "POSTS": related_posts_html(r),
          "JSONLD": jsonld(url, [r["city"], *r["areas"]], r.get("geo"))}
-    v["FAQ_JSONLD"] = faq_jsonld(v)
+    v["LOCAL_FAQ"] = local_faq_html(r)
+    v["FAQ_JSONLD"] = faq_jsonld(v, local_of(r).get("faq") or FAQ_SRC)
     d = dist / r["slug"]; d.mkdir()
-    (d / "index.html").write_text(render(tpl_region, v), encoding="utf-8")
+    (d / "index.html").write_text(render(region_tpl(r), v), encoding="utf-8")
 
 # ---- 루트 허브: 지역과 무관한 섹션은 지역 템플릿에서 그대로 가져와 한 곳에서만 관리 ----
 def section_of(sid):
